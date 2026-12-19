@@ -74,7 +74,7 @@ src/
 │   └── identity.ts          # Persona row/detail view-model: types, rowFromSummary, loadDetails, kind/prop helpers (shared by IdentitiesView + IdentityDetailView)
 └── views/
     ├── DashboardView.vue    # Stat cards, risk donut, identities-by-platform, node-type breakdown
-    ├── PlatformsView.vue    # Responsive card grid, add/delete/run-tasks
+    ├── PlatformsView.vue    # Platform table: last runs, schedule, credential, run / test / edit
     ├── IdentitiesView.vue   # Persona browser (AG Grid); row click → preview drawer, double-click → detail page; drawer has graph + Azure portal links
     ├── IdentityDetailView.vue  # Dedicated per-Persona page (/identities/:kind/:id); self-loading so it works in a fresh tab
     ├── ExploreView.vue      # Full-page graph explorer (/explore?kind&id&platform_id&lens&layout&s); identity picker; Focus = router push, so Back works
@@ -92,8 +92,8 @@ src/
     └── settings/
         ├── SettingsLayout.vue   # Tabbed sub-layout
         ├── CredentialsView.vue  # Credential CRUD table
-        ├── TasksView.vue        # Task list with enable/run/cancel per platform
-        └── WorkersView.vue      # Worker health table + task stats strip
+        ├── TasksView.vue        # Tasks | Runs | Logs; view, filters and open run are in the URL (`?view=&state=&run=`)
+        └── WorkersView.vue      # Connected workers and what they run
 ```
 
 Identity model in the UI: a **Persona** (`kind: person | workload`) is the
@@ -111,6 +111,7 @@ A single Axios instance at `/api/v1`. Each resource has a typed namespace:
 |---|---|
 | `platformsApi` | `/settings/platforms`, `/settings/platform-catalog` |
 | `tasksApi` | `/settings/tasks`, `.../start`, `.../cancel` |
+| `runsApi` | `/settings/executions` (runs, detail, log), `/settings/execution-logs`, `/settings/schedule-preview` |
 | `workersApi` | `/settings/workers`, `.../stats` |
 | `credentialsApi` | `/settings/credentials` (stored auth secrets — distinct from `entraCredentialsApi`) |
 | `workbenchApi` | `/workbench/execute`, `/workbench/queries` |
@@ -139,6 +140,11 @@ All colors are defined in `tailwind.config.js`:
 ## Adding a new API resource
 
 Add a typed namespace to `src/lib/api.ts` following the existing pattern. Use `useQuery` / `useMutation` from TanStack Query in the component.
+
+## Tasks, runs and platform settings
+
+- `components/tasks/`: `RunDialog` (state, error, live log, stage times), `RunLog` (follows an active run), `RunsPanel` and `LogsPanel` (search across runs), `RunStrip` (last ten runs), `ScheduleField` (cron editor with a preview from the server). Names, states and durations come from `lib/tasks.ts`.
+- `components/platforms/`: `PlatformDialog` adds and edits a platform; `SettingsFields` draws its settings from `config_schema` in the platform catalog. Do not add fields for one platform there; describe them in the backend model (see `lib/platforms.ts`).
 
 ## Entity detail pages
 
