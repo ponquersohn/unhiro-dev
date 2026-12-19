@@ -1,0 +1,29 @@
+name: Workspace checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  workspace-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Check shell and Python syntax
+        run: |
+          git ls-files -z '*.sh' | xargs -0 -r -n1 bash -n
+          python -m py_compile run-backend.py
+      - name: Test auth proxy
+        working-directory: .devcontainer/tunnel/auth-proxy
+        env:
+          GO111MODULE: 'off'
+        run: go test .

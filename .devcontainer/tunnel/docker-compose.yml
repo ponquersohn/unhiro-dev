@@ -1,0 +1,37 @@
+# Public, Basic-Auth-gated access to the Unhiro dev frontend via Cloudflare Tunnel.
+# Forwards to the Vite dev server on the host (host:3000; Vite binds 0.0.0.0).
+# Local access is unaffected. See README.md.
+name: unhiro-dev-tunnel
+
+services:
+  auth-proxy:
+    build: ./auth-proxy
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PUBLIC_HOST: ${UNHIRO_DEV_PUBLIC_HOST:?Set UNHIRO_DEV_PUBLIC_HOST in .devcontainer/tunnel/.env}
+      UPSTREAM_URL: http://host.docker.internal:3000
+      UPSTREAM_HOST_HEADER: localhost:3000
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    secrets:
+      - source: gate_credentials
+        target: gate.json
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.9.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token-file /run/secrets/tunnel_token
+    secrets:
+      - tunnel_token
+    depends_on:
+      - auth-proxy
+
+secrets:
+  gate_credentials:
+    file: ./.secrets/gate.json
+  tunnel_token:
+    file: ./.secrets/tunnel-token
+

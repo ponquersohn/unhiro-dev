@@ -1,0 +1,129 @@
+# Backend Architecture
+
+All backend code lives in `unhiro-backend/`. The application is a FastAPI server paired with a Celery worker, both started together via `python run-backend.py`.
+
+## Folder Structure
+
+```
+unhiro-backend/
+└── app/
+    ├── api/          # API layer (global)
+    ├── core/         # Shared core utilities
+    ├── db/           # Database drivers and migrations
+    ├── integrations/ # Integration-specific code
+    ├── models/       # Global data models
+    ├── services/     # Global services
+    ├── workers/      # Celery worker code
+    └── tests/        # pytest tests
+```
+
+## app/api
+
+All global API code lives here. Routes are versioned under `v1/`, `v2/`, etc. Pydantic schemas for request/response are kept under `api/schemas/`. Integration-specific routes are registered separately inside each integration folder (see below).
+
+## app/core
+
+Generic, shared utilities that everything else depends on: authentication, configuration, and engine-related settings. Nothing integration-specific belongs here.
+
+## app/db
+
+Database connectivity and migrations. PostgreSQL and Neo4j drivers live here alongside SQL migration scripts and seed data. Alembic migration config is at `migrations/`.
+
+## app/integrations
+
+All integration-specific code is self-contained here. Each integration gets its own subfolder and owns its models, schemas, services, and tasks. Current integrations include:
+
+- **entraid** — Microsoft Entra ID / Azure AD integration. Handles data collection, graph processing, and permission resolution.
+- **cyera** — Fact source for the Data Blast Radius. Owns no graph nodes; writes properties on existing accounts.
+- **system** — A built-in system integration used to define system-wide background tasks (e.g. health checks, internal jobs).
+
+New integrations should follow the same structure: a definition file, plus `api/`, `models/`, `services/`, and `tasks/` subfolders as needed.
+
+## app/models
+
+Global data models shared across the application, organized by storage layer:
+
+- **db/** — SQLAlchemy ORM models for PostgreSQL
+- **graph/** — Node/relationship models for Neo4j
+- **domain/** — Pure domain models (storage-agnostic)
+
+Integration-specific models live inside `app/integrations/<name>/models/`, not here.
+
+## app/services
+
+Global services that back the global models and APIs: credential management, platform and task lifecycle, worker management, Neo4j operations, and risk/permission catalog logic.
+
+- `permission_risk/` — **permission risk statements**: condition language (`conditions.py`), per-platform fact catalog registry (`facts.py`), statement matching + "all matching fire, highest wins" evaluation (`engine.py`). Statements live in Postgres (`permission_risk_statements`, model `PermissionRiskStatement`); built-ins come from `app/db/seed_permission_statements.py`. Each integration's resolver (EntraID: `integrations/entraid/services/permission_statement_resolver.py`) evaluates them per grant edge during every risk evaluation. API: `app/api/v1/permission_risk.py` (`/risk/permission-statements`, `/risk/permission-facts`, preview, explain). Design: `todo/permission-risk-statements.md`.
+
+- `blast_radius/` — **Data Blast Radius**: sources write facts on accounts, editable rules turn them into one level, and the persona gets its highest account. Independent of the risk engine. Design and how to add a source: `todo/data-blast-radius.md`.
+
+- `live_details.py` — details of one account read from its source on request and cached for an hour (encrypted). An integration registers a `LiveSource`; `/live-details/users/{id}` lists the connected ones and `/live-details/users/{id}/{source}` reads one.
+
+- `graph/` — **graph explorer** behind every graph in the UI (`/graph/seed`, `/graph/expand`, `/graph/group` in `app/api/v1/graph.py`). `relations.py`: one registry per relationship type (side: access = right / exposure = left, edge sentence, bucket label; `OWNED_BY` and raw Azure exposure edges are hidden in favour of the derived `CONTROLS` from `entity_details.assessed_page`). `elements.py`: Cytoscape elements built on `entity_details.reference()` (node id = `elementId`), group nodes, `from_workbench_rows` for Workbench results. `explore.py`: seed (lifts accounts/registrations into their Persona card), expand (buckets over 7 become group nodes; relations over 1,000 use the degree store and a label sample instead of row scans), group pages (search, risk-ranked unless large). Queries name relationship types and directions so dense nodes (a 352k-member group) stay fast.
+- `rule_insights.py` — the **risk rule page**: `/risk/rules/{id}/insights` (reach and history), `/matches` (paged, with a one-line reason per object) and `/matches/{finding_id}` (full evidence). Users can edit every field of a built-in rule: rewritten fields are listed in `customized_fields` and skipped by the startup refresh, and `POST /risk/rules/{id}/restore` brings the seed back. Queries are checked with `EXPLAIN` on save, since one broken rule fails a whole evaluation. Every built-in rule needs a `description` and `remediation` (tested); the Azure texts are in `integrations/azure/rule_texts.py`.
+- `overview.py` — **inventory Overview** plumbing: builders register per platform type (`@register("azure")` in `integrations/azure/services/overview.py`, `"entraid"` in `integrations/entraid/services/overview.py`; Entra also accepts `ALL` = every enabled tenant), run their aggregate queries in parallel, and cache the payload in Redis (`overview:v2:<type>:<id>`, 24 h safety TTL). The risk-evaluation task calls `rebuild_all` when it finishes, so pages read a warm cache; `?refresh=true` recomputes on demand. Cold builds take 3–12 s on large tenants.
+
+Integration-specific services live inside `app/integrations/<name>/services/`.
+
+## app/workers
+
+Celery worker infrastructure: base task class, worker configuration, task registry, credential helpers, and worker monitoring. At least one Celery worker must be running alongside the API server.
+
+## app/tests
+
+pytest test suite. (Structure to be defined as coverage grows.)
+
+---
+
+## Graph Model Architecture
+
+The graph layer uses Neo4j and follows a **federation** model: a thin generic spine
+shared across all integrations, with each platform keeping a native subgraph below the
+"waterline". Two docs in `unhiro-backend/docs/` govern this — **read them before
+touching the graph or adding an integration:**
+
+- **[`identity-graph-model.md`](docs/identity-graph-model.md)** — the design and
+  rationale (the "why"; deliberately no code).
+- **[`integration-graph-contract.md`](docs/integration-graph-contract.md)** — the
+  prescriptive rules and wiring checklist for a new integration (the "how").
+
+What follows is a quick orientation; the contract doc is authoritative.
+
+### The spine (generic, `app/models/graph/`)
+
+- **`node.py`** — `GraphNode` base + `GraphNodeData` dataclass. Every node class declares
+  `label`, `merge_keys`, and optional `mixin_labels`; factories return `GraphNodeData`,
+  which carries label + composite key + properties + mixin labels together.
+  `neo4j_service.create_or_update_node()` accepts it directly and stamps mixin labels.
+- **`persona.py`** — the **`Persona` anchor node**: one per real-world subject,
+  `kind: person | workload`, thin/attribute-light. The correlation/dedup lens. v1 keys
+  it by the reliable shared key (email/UPN for person, app_id/client id for workload).
+- **`identity.py`** — the **`Identity` mixin**. Per-platform accounts that *authenticate
+  and hold access* inherit it, carry the `:Identity` label, and implement
+  `normalize_identity_key(raw) -> str | None`. Linked to a `Persona` via `HAS_IDENTITY`.
+- **`labels.py`** — cross-cutting mixin labels (`:RiskObject`, `:Credential`,
+  `:Scope`, `:CloudAccount`) and generic edges (`CONTAINS`, `HAS_FINDING`).
+
+```
+(:Persona {kind:'person',   id:"jane@co.com"})-[:HAS_IDENTITY]->(:EntraIDUser:Identity)
+(:Persona {kind:'workload', id:<app_id>})      -[:HAS_IDENTITY]->(:EntraIDServicePrincipal:Identity)
+                                                -[:HAS_REGISTRATION]->(:EntraIDAppRegistration)
+```
+
+### Platform-specific layer — `app/integrations/<name>/models/graph/`
+
+Each integration owns its native nodes entirely; everything below `:Identity` is
+unconstrained. Labels are prefixed with the platform name in PascalCase
+(`EntraIDServicePrincipal`, future `AWSIAMRole`, `GitHubAppInstallation`). Folder:
+`constants.py` (NODE_*/REL_*), `base.py` (`<Name>Node` with platform/tenant tracking),
+`nodes.py` (concrete classes; accounts inherit `Identity`, secrets carry `:Credential`,
+the boundary carries `:Scope:CloudAccount`).
+
+### The contract in one line
+
+A new integration must: (1) expose authenticatable accounts as `:Identity`; (2) anchor
+them under a `Persona` via `HAS_IDENTITY`; (3) tag risk via `:RiskObject` + `RiskFinding`;
+(4) tag secrets via `:Credential` with a uniform `expires_at`; (5) model boundaries as
+`:Scope` nodes with a `CONTAINS` tree. Permission mechanics stay **native** — never
+generalized. Full step-by-step wiring is in
+[`integration-graph-contract.md`](docs/integration-graph-contract.md) §4–5.

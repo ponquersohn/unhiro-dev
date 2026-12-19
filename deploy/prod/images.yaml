@@ -1,0 +1,9 @@
+# Desired image pair. Use these exact references for a rollout.
+backend:
+  image: ghcr.io/ponquersohn/unhiro-backend@sha256:57b777a0f795a898dafe9a70ad668a30746e8b085109c36a39f5109e43d6d4bf
+  release: v0.0.4
+  source_commit: 9fbab9a16b3472a6d6d973842c3d3f63fa9fc307
+frontend:
+  image: ghcr.io/ponquersohn/unhiro-frontend@sha256:f712fd0a1c38cef1071b92d0e149390d896825928016bc45a221ce21eb385a84
+  release: v0.0.2
+  source_commit: 4e6448ef01783f3b8cf5edabadd5b2e49e2fce0e
