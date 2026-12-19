@@ -63,6 +63,13 @@ Global services that back the global models and APIs: credential management, pla
 - `rule_insights.py` — the **risk rule page**: `/risk/rules/{id}/insights` (reach and history), `/matches` (paged, with a one-line reason per object) and `/matches/{finding_id}` (full evidence). Users can edit every field of a built-in rule: rewritten fields are listed in `customized_fields` and skipped by the startup refresh, and `POST /risk/rules/{id}/restore` brings the seed back. Queries are checked with `EXPLAIN` on save, since one broken rule fails a whole evaluation. Every built-in rule needs a `description` and `remediation` (tested); the Azure texts are in `integrations/azure/rule_texts.py`.
 - `overview.py` — **inventory Overview** plumbing: builders register per platform type (`@register("azure")` in `integrations/azure/services/overview.py`, `"entraid"` in `integrations/entraid/services/overview.py`; Entra also accepts `ALL` = every enabled tenant), run their aggregate queries in parallel, and cache the payload in Redis (`overview:v2:<type>:<id>`, 24 h safety TTL). The risk-evaluation task calls `rebuild_all` when it finishes, so pages read a warm cache; `?refresh=true` recomputes on demand. Cold builds take 3–12 s on large tenants.
 
+- `run_service.py` — **task runs** (table `task_executions`): list, detail, log, and search across logs, behind `/settings/executions` and `/settings/execution-logs`. Lists put their total in `X-Total-Count`, because the CLI reads them as plain arrays.
+- `worker_service.py` — **workers are ephemeral**: a clean stop removes the record, a restart replaces the one with the same node name, and a silent worker is offline after 2 minutes and removed after `WORKER_OFFLINE_RETENTION_MINUTES` (60). Its unfinished runs are then marked failed, since an active run blocks its task. Runs refer to workers by `workers.name` (the Celery node name).
+
+**Task logs** never hold formatted log arguments, because those can contain names or secrets. A line is kept as written only when it goes through `log_event` (`app/workers/task_log.py`) or `update_progress`; use fixed words and counts there. Other lines reach a run's log only from warning level up, as a code location.
+
+**Platform settings** are described by the config model of each integration: `title`, `description` and `ui` hints (`config_schema` in `api/schemas/platforms.py`). The UI builds its form from that schema, so a new setting needs a title and nothing in the frontend.
+
 Integration-specific services live inside `app/integrations/<name>/services/`.
 
 ## app/workers
