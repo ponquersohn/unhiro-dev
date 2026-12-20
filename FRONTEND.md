@@ -183,6 +183,10 @@ don't add another Cytoscape instance. Backend: `/graph/seed`, `/graph/expand`, `
 - **State:** each action (expand, load group page, hide, hide kind, collapse) is a step; the
   steps are base64url-encoded into `?s=` so a view can be shared and restored.
 
+## Active Directory inventory
+
+`views/inventory/DirectoryView.vue` is one view for every object type; the tabs (`directorySections` in `lib/inventory-source.ts`) set `?section=`. All types share the entity kind `directory`, and the properties present depend on `object_type`. `DirectoryOverview.vue` is the first tab.
+
 ## Inventory overviews
 
 `views/inventory/AzureOverview.vue` (Azure Overview tab) and `EntraOverview.vue` (`/inventory/entra`, the first Entra ID tab) are built from `components/overview/`. Data comes from `/azure/overview` and `/entraid/overview` (no `platform_id` = all tenants, the default), cached server-side. Azure types and regions are shown through `lib/azure-names.ts` (`resourceType()` → name / service / category, `region()`); add new ARM types there. Colours: categorical parts use `SERIES` in order (validated for the dark card surface), ordered scales use `ORDINAL`, risk uses `SEVERITY` and always appears with a label or icon.
