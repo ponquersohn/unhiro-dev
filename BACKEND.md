@@ -35,6 +35,7 @@ All integration-specific code is self-contained here. Each integration gets its 
 
 - **entraid** — Microsoft Entra ID / Azure AD integration. Handles data collection, graph processing, and permission resolution.
 - **cyera** — Fact source for the Data Blast Radius. Owns no graph nodes; writes properties on existing accounts.
+- **active_directory** — Windows Active Directory over LDAPS: accounts, groups, computers, policies, certificate services and the permissions between them. See `unhiro-backend/docs/active-directory.md`.
 - **system** — A built-in system integration used to define system-wide background tasks (e.g. health checks, internal jobs).
 
 New integrations should follow the same structure: a definition file, plus `api/`, `models/`, `services/`, and `tasks/` subfolders as needed.
@@ -54,6 +55,10 @@ Integration-specific models live inside `app/integrations/<name>/models/`, not h
 Global services that back the global models and APIs: credential management, platform and task lifecycle, worker management, Neo4j operations, and risk/permission catalog logic.
 
 - `permission_risk/` — **permission risk statements**: condition language (`conditions.py`), per-platform fact catalog registry (`facts.py`), statement matching + "all matching fire, highest wins" evaluation (`engine.py`). Statements live in Postgres (`permission_risk_statements`, model `PermissionRiskStatement`); built-ins come from `app/db/seed_permission_statements.py`. Each integration's resolver (EntraID: `integrations/entraid/services/permission_statement_resolver.py`) evaluates them per grant edge during every risk evaluation. API: `app/api/v1/permission_risk.py` (`/risk/permission-statements`, `/risk/permission-facts`, preview, explain). Design: `todo/permission-risk-statements.md`.
+
+- `linking.py` — **connects platforms** after every successful poll: people (`people.py`), Active Directory domains and Azure access to Entra accounts. Runs as `LinkTask` on the System platform, then queues the risk evaluation. Polls that finish together share one run.
+
+- `risk_snapshot.py` — **the published risk state.** A finished evaluation copies every scored object and its findings to Postgres in one transaction; `GET /risk/export` reads only that. The graph changes during pulls and evaluations, so never export risk from it.
 
 - `blast_radius/` — **Data Blast Radius**: sources write facts on accounts, editable rules turn them into one level, and the persona gets its highest account. Independent of the risk engine. Design and how to add a source: `todo/data-blast-radius.md`.
 
