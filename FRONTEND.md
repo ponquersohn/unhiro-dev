@@ -144,7 +144,7 @@ Add a typed namespace to `src/lib/api.ts` following the existing pattern. Use `u
 ## Tasks, runs and platform settings
 
 - `components/tasks/`: `RunDialog` (state, error, live log, stage times), `RunLog` (follows an active run), `RunsPanel` and `LogsPanel` (search across runs), `RunStrip` (last ten runs), `ScheduleField` (cron editor with a preview from the server). Names, states and durations come from `lib/tasks.ts`.
-- `components/reports/`: one `views/ReportsView.vue` for every report (`model.ts` holds the catalog, labels and orders). In Key Vault Access a row opens `VaultPaths` beside the table (its paths from `/reports/key-vault-access/paths`), and *Export CSV* / *Export paths CSV* download every matching row from the server. Its *Can* filter is inclusive (anyone who has that access on any vault); *Strongest access* is one bucket per principal, as in the chart.
+- `components/reports/`: one `views/ReportsView.vue` for every report (`model.ts` holds the catalog, labels and orders). The access reports (Key Vault, Kubernetes, Storage) share one screen; `access` in `model.ts` holds what differs, matching the backend's `access_specs.py`. A row opens `AccessPaths` beside the table (its paths from `/reports/{slug}/paths`), and *Export CSV* / *Export paths CSV* download every matching row from the server. Its *Can* filter is inclusive (anyone who has that access on any resource); *Strongest access* is one bucket per principal, as in the chart.
 - `components/platforms/`: `PlatformDialog` adds and edits a platform; `SettingsFields` draws its settings from `config_schema` in the platform catalog. Do not add fields for one platform there; describe them in the backend model (see `lib/platforms.ts`).
 
 ## Entity detail pages
