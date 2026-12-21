@@ -93,7 +93,7 @@ src/
         ├── SettingsLayout.vue   # Tabbed sub-layout
         ├── CredentialsView.vue  # Credential CRUD table
         ├── TasksView.vue        # Tasks | Runs | Logs; view, filters and open run are in the URL (`?view=&state=&run=`)
-        └── WorkersView.vue      # Connected workers and what they run
+        └── WorkersView.vue      # Connected workers, free slots, what they run; sets parallelism
 ```
 
 Identity model in the UI: a **Persona** (`kind: person | workload`) is the
@@ -112,7 +112,7 @@ A single Axios instance at `/api/v1`. Each resource has a typed namespace:
 | `platformsApi` | `/settings/platforms`, `/settings/platform-catalog` |
 | `tasksApi` | `/settings/tasks`, `.../start`, `.../cancel` |
 | `runsApi` | `/settings/executions` (runs, detail, log), `/settings/execution-logs`, `/settings/schedule-preview` |
-| `workersApi` | `/settings/workers`, `.../stats` |
+| `workersApi` | `/settings/workers`, `.../stats`, `PUT .../concurrency` |
 | `credentialsApi` | `/settings/credentials` (stored auth secrets — distinct from `entraCredentialsApi`) |
 | `workbenchApi` | `/workbench/execute`, `/workbench/queries` |
 | `identitiesApi` | `/identities`, `/identities/counts`, `/identities/{kind}/{id}` (kind = person/workload) |
@@ -144,6 +144,7 @@ Add a typed namespace to `src/lib/api.ts` following the existing pattern. Use `u
 ## Tasks, runs and platform settings
 
 - `components/tasks/`: `RunDialog` (state, error, live log, stage times), `RunLog` (follows an active run), `RunsPanel` and `LogsPanel` (search across runs), `RunStrip` (last ten runs), `ScheduleField` (cron editor with a preview from the server). Names, states and durations come from `lib/tasks.ts`.
+- `components/reports/`: one `views/ReportsView.vue` for every report (`model.ts` holds the catalog, labels and orders). In Key Vault Access a row opens `VaultPaths` beside the table (its paths from `/reports/key-vault-access/paths`), and *Export CSV* / *Export paths CSV* download every matching row from the server. Its *Can* filter is inclusive (anyone who has that access on any vault); *Strongest access* is one bucket per principal, as in the chart.
 - `components/platforms/`: `PlatformDialog` adds and edits a platform; `SettingsFields` draws its settings from `config_schema` in the platform catalog. Do not add fields for one platform there; describe them in the backend model (see `lib/platforms.ts`).
 
 ## Entity detail pages
