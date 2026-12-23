@@ -81,7 +81,7 @@ src/
     ├── ExploreView.vue      # Full-page graph explorer (/explore?kind&id&platform_id&lens&layout&s); identity picker; Focus = router push, so Back works
     ├── WorkbenchView.vue    # Cypher editor, saved queries sidebar, results table / graph toggle
     ├── inventory/           # Native per-platform object browsers (tabbed)
-    │   ├── InventoryLayout.vue       # Tab bar over the six resource views + Source (tenant) selector; tabs carry `?platform=`
+    │   ├── InventoryLayout.vue       # Tab bar over the six resource views + Source (tenant) selector; tabs carry `?platform=`; only connected platform types get a tab, with empty states for none connected or not collected yet (`last_success_at` from `/inventory/sources`); `/inventory` opens the first type with data
     │   ├── InventoryTable.vue        # Reusable server-paged DataGrid; row click → preview drawer (per-view #detail slot), double-click → /entities page; drawer links to Azure portal
     │   ├── detail-parts.ts           # Field / Section drawer helpers
     │   ├── AppsView.vue              # App registrations
