@@ -54,7 +54,7 @@ src/
 │   │   ├── AppDialog.vue    # Teleport modal with backdrop (v-model)
 │   │   ├── StatCard.vue     # KPI card (icon + label + value + sub-text)
 │   │   ├── ExportMenu.vue   # Export button (CSV/JSON/JSONL, optional connected items, progress + cancel)
-│   │   └── DataGrid.vue     # AG Grid shell; client `rowData` or server `datasource` mode
+│   │   └── DataGrid.vue     # AG Grid shell; client `rowData` or server `datasource` mode; `url-state` keeps search/filters/sort in the URL + Copy link
 │   ├── overview/            # Inventory Overview kit: KpiTile, OvSection/OvCard, SplitBar (part-to-whole + legend), RankedBars, MeterList, FindingsList, SeverityStrip, MiniStat; palette.ts = validated categorical SERIES, ORDINAL, SEVERITY + number formatting
 │   ├── graph/               # The one graph control (see "Graph explorer" below)
 │   │   ├── GraphExplorer.vue   # Toolbar (lens, layout, spacing, find, fit) + canvas + inspector + legend; props seed | elements, compact
@@ -69,6 +69,7 @@ src/
 │   ├── export.ts            # CSV/JSON/JSONL export: toCsv, downloads, paged/enriched export helpers, row caps
 │   ├── export-enrich.ts     # "Include connected items" enrichers per table (permissions+grant state, consents, owners, credentials…)
 │   ├── inventory-source.ts  # Inventory source-platform (tenant) filter: `?platform=<id>` URL state + EntraID platform list/name lookup
+│   ├── grid-url.ts          # Table state in the address bar (`?q=` search, `?filter=` AG Grid filter model as JSON, `?sort=col:dir`) + `useQueryParam` for page options
 │   ├── graph/               # Graph explorer: types.ts (backend contract), style.ts (risk fill, kind icon, edge styles), icons.ts (lucide SVGs), layouts.ts (columns / radial / force)
 │   ├── azure-portal.ts      # Azure portal deep links (app reg / enterprise app / user / group / credential blade; Persona → its Entra account)
 │   └── identity.ts          # Persona row/detail view-model: types, rowFromSummary, loadDetails, kind/prop helpers (shared by IdentitiesView + IdentityDetailView)
