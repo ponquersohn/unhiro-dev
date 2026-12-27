@@ -56,11 +56,13 @@ All repos live under `github.com/ponquersohn/`:
 | `unhiro-frontend/` | `ponquersohn/unhiro-frontend` | Vue 3 SPA (see FRONTEND.md) |
 | `unhiro-www/` | `ponquersohn/unhiro-www` | Website |
 | `unhiro-demo/` | `ponquersohn/unhiro-demo` | Demo instance: synthetic data, mock external APIs, deployment (see its PLAN.md) |
+| `unhiro-infra/` | `ponquersohn/unhiro-infra` | Hosting: tunnel, website and demo stacks (private). A push to `main` deploys to the server |
 
 Each is an independent git repo, gitignored by `unhiro-dev`. To clone or pull all of them:
 
 ```bash
 ./clone-repos.sh
+UNHIRO_CLONE_INFRA=1 ./clone-repos.sh   # also the private unhiro-infra (needs access)
 ```
 
 ## Running the frontend

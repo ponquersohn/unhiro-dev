@@ -12,6 +12,7 @@ repos=(
 )
 
 if [[ -d "$BASE/unhiro-cli/.git" || "${UNHIRO_CLONE_CLI:-}" == 1 ]]; then repos+=(unhiro-cli); fi
+if [[ -d "$BASE/unhiro-infra/.git" || "${UNHIRO_CLONE_INFRA:-}" == 1 ]]; then repos+=(unhiro-infra); fi
 for repo in "${repos[@]}"; do
   dir="$BASE/$repo"
   if [ -d "$dir/.git" ]; then
