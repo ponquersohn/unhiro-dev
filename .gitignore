@@ -3,6 +3,7 @@ unhiro-backend/
 unhiro-frontend/
 unhiro-www/
 unhiro-demo/
+unhiro-infra/
 
 # Environment Variables
 .env.claude.api
